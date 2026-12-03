@@ -43,9 +43,16 @@ logger = logging.getLogger(__name__)
 
 def read_vae_config(reader) -> dict:
     config = json.loads(reader.metadata()["config"])["vae"]
-    if config.get("_class_name") != _VAE_CLASS_NAME:
-        raise ValueError(f"VAE class {config.get('_class_name')!r} is not supported")
-    return config
+    cls = config.get("_class_name")
+    if cls == _VAE_CLASS_NAME:
+        return config
+    # 标准 LTX 卷积 VAE（如 kukkiri 的 kiyo-ltx-v1-vae）：编码器参数平铺在顶层，
+    # 这里补一个 jasna 形状的 encoder 子段，解码走 ltx_core（见 conv_vae_compat）。
+    from jasna.models.ltx_vae.conv_vae_compat import CONV_VAE_CLASS_NAME, encoder_config
+
+    if cls == CONV_VAE_CLASS_NAME:
+        return {**config, "encoder": encoder_config(config)}
+    raise ValueError(f"VAE class {cls!r} is not supported")
 
 
 def _require(config: dict, key: str, expected: object, section: str) -> None:
@@ -184,6 +191,13 @@ def load_video_encoder(vae_path: Path, device: torch.device, encoder_path: Path 
     ``(B, 3, 1+8k, H, W)`` pixels in [-1, 1] for bf16 latents. ``encoder_path`` holds a distilled
     encoder's tensors in place of the VAE's own; its residual blocks set each stage's depth."""
     checkpoint, encoder = {}, None
+    # 标准 LTX 卷积 VAE：用同架构的 jasna VideoEncoder，但跳过 comfy-kitchen 加速后处理
+    from jasna.models.ltx_vae.conv_vae_compat import is_conv_vae
+
+    if is_conv_vae(vae_path):
+        from jasna.models.ltx_vae.conv_vae_compat import build_encoder
+
+        return build_encoder(vae_path, device)
     try:
         with open_tensors(vae_path) as reader:
             kwargs = encoder_kwargs(read_vae_config(reader))
@@ -225,10 +239,17 @@ def _diffusion_block_count(tensors: Iterable[str]) -> int:
     return len({name.split(".")[1] for name in tensors if name.startswith("diff_blocks.")})
 
 
-def load_video_decoder(vae_path: Path, tuned_decoder_path: Path, device: torch.device) -> DiffusionVideoDecoder:
+def load_video_decoder(vae_path: Path, tuned_decoder_path: Path, device: torch.device):
     """Eval ``DiffusionVideoDecoder`` in ``half_dtype(device)`` (fp16 before SM 8.0) with the
     fine-tuned decoder tensors overlaid. A fine-tune that carries stage-5 diffusion blocks sets how many
-    there are (a distilled decoder keeps fewer than the checkpoint), and replaces them all."""
+    there are (a distilled decoder keeps fewer than the checkpoint), and replaces them all.
+
+    A standard LTX conv VAE checkpoint (``CausalVideoAutoencoder``) is decoded by Lightricks'
+    ``ConvVideoDecoder`` instead; ``tuned_decoder_path`` is unused on that path."""
+    from jasna.models.ltx_vae.conv_vae_compat import ConvVaeDecoder, is_conv_vae
+
+    if is_conv_vae(vae_path):
+        return ConvVaeDecoder(vae_path, device, half_dtype(device))
     decoder, complete = None, False
     checkpoint, tuned, overlay = {}, {}, {}
     try:
@@ -283,6 +304,11 @@ def decode_latent(
     of a quarter less budget, until even the smallest tile does not fit (#839).
     """
     _b, _c, frames, height, width = latent.shape
+    # 标准 LTX 卷积解码器：不走 jasna 的分块调度，直接整段解码
+    from jasna.models.ltx_vae.conv_vae_compat import ConvVaeDecoder
+
+    if isinstance(decoder, ConvVaeDecoder):
+        return decoder.decode(latent)
     scale = decoder.video_downscale_factors
     pixels = (frames - 1) * scale.time + 1, height * scale.height, width * scale.width
     noise = generator.get_state() if generator is not None else None

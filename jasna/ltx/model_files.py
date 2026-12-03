@@ -42,6 +42,10 @@ _TRANSFORMER_NAMES: dict[tuple[LtxModelName, bool], str] = {
     ("distilled", True): "ltx-restore-alpha1-distill8-nvfp4.safetensors",
     ("undistilled", False): "ltx-restore-alpha1-int8.safetensors",
     ("undistilled", True): "ltx-restore-alpha1-nvfp4.safetensors",
+    # 外部渠道：kukkiri 的 kiyo-ltx-v1（LTX-2.5 + IC-LoRA 合并后转成 jasna 格式）。
+    # 权重不进官方发布，需自行放到 model_weights/ltx-restore/ 或 --restoration-model-path 指向的目录。
+    ("kiyo", False): "ltx-restore-kiyo-int8.safetensors",
+    ("kiyo", True): "ltx-restore-kiyo-nvfp4.safetensors",
 }
 _VAE_NAME = "vae.safetensors"
 
@@ -61,6 +65,7 @@ DEFAULT_VAES: dict[LtxModelName, tuple[str, str]] = {
     "distilled4": ("full", "full"),
     "distilled": ("full", "full"),
     "undistilled": ("full", "full"),
+    "kiyo": ("full", "full"),
 }
 
 # The published files (``.enc`` in releases): size for the download prompt and sha256.
@@ -77,6 +82,9 @@ LTX_DOWNLOADS: dict[str, DownloadableFile] = {
         ("ltx-restore-alpha1-distill8-nvfp4.safetensors", 7_733_295_013, "1a12d93d9fd1e4b689d72f9dc3df6d687b7803c9140b66f6d2170841138a64af"),
         ("ltx-restore-alpha1-int8.safetensors", 13_368_048_765, "09d19c35c3c8c65185b57453c5780c28d41c860ef9f126e15448ebfa46da8b94"),
         ("ltx-restore-alpha1-nvfp4.safetensors", 7_733_295_013, "e2745e1cc7b9fe456838711c9d04584bbfc66b6cfb0235ddcc60bbe3f2f32618"),
+        # 外部渠道（kiyo-ltx）：不随官方发布，大小/校验和仅占位；文件缺失时提示自行准备。
+        ("ltx-restore-kiyo-int8.safetensors", 0, "0" * 64),
+        ("ltx-restore-kiyo-nvfp4.safetensors", 0, "0" * 64),
         ("vae.safetensors", 1_472_223_815, "491d9bc1dcec2c306f9dfba2ea4706f6edb56b2ca3ac76452b7229e9b8d10df0"),
         ("vae-decoder-full.safetensors", 38_718_609, "df72fa3b8ab7df51694f6543a96b133d2ad02b27f72d5d66c74eb85f82608005"),
         ("vae-decoder-half.safetensors", 29_768_681, "48bf7c7f92f9af7e39d00342116e5c7424db21e9a8dd283eeed460e1db580332"),

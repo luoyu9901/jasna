@@ -56,6 +56,7 @@ CLI_RESTORATION_MODELS: dict[str, tuple[RestorationModelName, LtxModelName]] = {
     "ltx-4step": ("ltx", "distilled4"),
     "ltx-8step": ("ltx", "distilled"),
     "ltx-undistilled": ("ltx", "undistilled"),
+    "ltx-kiyo": ("ltx", "kiyo"),
 }
 
 class _ShortErrorParser(argparse.ArgumentParser):
