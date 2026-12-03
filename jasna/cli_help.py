@@ -62,6 +62,12 @@ CLI_HELP: dict[str, str] = {
         "Restoration model file (basicvsrpp) or folder (ltx). Default: the model in model_weights/."
     ),
     "ltx_seed": "ltx: noise seed. Different seeds give slightly different results. (default: %(default)s)",
+    "ltx_sigmas": (
+        "ltx: override the model file's sampling schedule, comma separated and descending to 0 "
+        "(e.g. 1.0,0.725,0.0). The step count is one less than the number of values. A distilled "
+        "model was trained on one particular schedule, so more steps is not automatically better. "
+        "(default: the schedule in the model file)"
+    ),
     "ltx_fast": (
         "ltx: about 1.4x faster, slightly less detail. RTX 50-series (Blackwell) only; needs the "
         "fast model file. (default: %(default)s)"

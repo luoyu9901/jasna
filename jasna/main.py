@@ -205,6 +205,30 @@ def _configure_runtime(args: argparse.Namespace) -> None:
     configure_process()
 
 
+def _apply_sigmas_override(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """``--ltx-sigmas``: replace every model file's sampling schedule for this run."""
+    raw = getattr(args, "ltx_sigmas", None)
+    if not raw:
+        return
+    from jasna.ltx.sampler import set_sigmas_override
+
+    try:
+        sigmas = [float(part) for part in str(raw).replace(" ", "").split(",") if part]
+    except ValueError:
+        parser.error(f"--ltx-sigmas: not a comma separated list of numbers: {raw!r}")
+        return
+    if len(sigmas) < 2:
+        parser.error("--ltx-sigmas: needs at least two values (first is the start noise, last is 0)")
+        return
+    if sigmas[-1] != 0.0:
+        parser.error("--ltx-sigmas: the last value must be 0")
+        return
+    if any(later >= earlier for earlier, later in zip(sigmas, sigmas[1:])):
+        parser.error("--ltx-sigmas: the values must strictly decrease")
+        return
+    set_sigmas_override(sigmas)
+
+
 def _plan_folder(
     parser: argparse.ArgumentParser,
     args: argparse.Namespace,
@@ -565,6 +589,7 @@ def _main() -> None:
         )
 
     _configure_runtime(args)
+    _apply_sigmas_override(parser, args)
     _check_system(args)
     if args.frame_generation != "none" and not paths.input_is_image:
         from jasna.accelerator import supports_frame_generation

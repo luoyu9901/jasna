@@ -74,9 +74,25 @@ def fuse_overlaps(
         b.copy_(fused)
 
 
+_SIGMAS_OVERRIDE: tuple[float, ...] | None = None
+
+
+def set_sigmas_override(sigmas) -> None:
+    """Override every model file's sigma schedule for this process (``None`` restores the file's).
+
+    The step count is ``len(sigmas) - 1``: the sampler walks ``sigmas[:-1]``. A distilled model was
+    trained on one particular schedule, so a longer one is not automatically better — measure.
+    """
+    global _SIGMAS_OVERRIDE
+    _SIGMAS_OVERRIDE = None if sigmas is None else tuple(float(s) for s in sigmas)
+
+
 def sampler_settings(metadata: dict[str, str]) -> tuple[torch.Tensor, float]:
     """The model file's sigma schedule and STG scale (0 for a distilled student)."""
-    return torch.tensor(json.loads(metadata["sigmas"]), dtype=torch.float32), float(json.loads(metadata["stg_scale"]))
+    stg = float(json.loads(metadata["stg_scale"]))
+    if _SIGMAS_OVERRIDE is not None:
+        return torch.tensor(_SIGMAS_OVERRIDE, dtype=torch.float32), stg
+    return torch.tensor(json.loads(metadata["sigmas"]), dtype=torch.float32), stg
 
 
 def _window_state_bytes(tokens: int, *, stg: bool) -> int:

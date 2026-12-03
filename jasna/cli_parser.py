@@ -151,6 +151,12 @@ def build_parser() -> argparse.ArgumentParser:
         help=CLI_HELP["ltx_seed"],
     )
     restoration.add_argument(
+        "--ltx-sigmas",
+        type=str,
+        default=None,
+        help=CLI_HELP["ltx_sigmas"],
+    )
+    restoration.add_argument(
         "--ltx-fast",
         default=False,
         action=argparse.BooleanOptionalAction,
